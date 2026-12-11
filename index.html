@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App Control Inmótico - Cooperativa Eléctrica Los Aromos</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --danger: #dc2626;
+      --warning: #f59e0b;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--card); padding: 14px 18px; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 12px;
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .subtitle { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select {
+      border: 1px solid var(--border); padding: 8px 12px; border-radius: 7px;
+      font-weight: 600; font-size: 0.85rem; cursor: pointer; background: #fff; color: var(--text);
+    }
+    button:hover { filter: brightness(0.96); }
+    .btn-meeting { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+    .btn-close { background: #dc2626; color: #fff; border-color: #b91c1c; }
+    .btn-night { background: #334155; color: #fff; border-color: #1e293b; }
+    .btn-reset { background: #e2e8f0; color: #0f172a; }
+
+    #alerta-alta {
+      display: none; background: #fef2f2; border: 2px solid #dc2626; color: #991b1b;
+      padding: 10px 14px; border-radius: 8px; font-weight: 700; margin-bottom: 12px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.82; } }
+
+    .toast {
+      display: none; background: #eff6ff; border: 1px solid #3b82f6; color: #1e40af;
+      padding: 8px 14px; border-radius: 8px; font-size: 0.86rem; font-weight: 600; margin-bottom: 12px;
+    }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px; margin-bottom: 12px;
+    }
+    .kpi {
+      background: var(--card); padding: 11px 15px; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .kpi span { font-size: 0.78rem; color: var(--muted); display: block; }
+    .kpi strong { font-size: 1.3rem; }
+
+    .layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); padding: 14px; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 12px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .card-header h2 { font-size: 0.98rem; margin: 0; }
+
+    .plano-wrap {
+      position: relative; width: 100%; aspect-ratio: 15 / 10; background: #e2e8f0;
+      border: 2px solid #334155; border-radius: 8px; overflow: hidden;
+    }
+    .room {
+      position: absolute; border: 1.5px solid #475569; padding: 4px 6px;
+      font-size: 0.74rem; font-weight: 700; color: #1e293b; pointer-events: none;
+    }
+    .room small { display: block; font-weight: 500; font-size: 0.67rem; color: #475569; }
+
+    .obj {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 30px; height: 30px; border: 2px solid #0f172a;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.25); transition: transform 0.12s, box-shadow 0.12s;
+      padding: 0;
+    }
+    .obj:hover { transform: translate(-50%, -50%) scale(1.16); z-index: 20; }
+    .obj.selected { outline: 3px solid #2563eb; outline-offset: 2px; z-index: 15; }
+    .obj.dimmed { opacity: 0.2; pointer-events: none; }
+
+    .lum-on { background: #facc15; color: #0f172a; border-radius: 50%; }
+    .lum-off { background: #94a3b8; color: #ffffff; border-radius: 50%; }
+    .sen { background: #0284c7; color: #ffffff; border-radius: 6px; }
+    .tmp { background: #ea580c; color: #ffffff; border-radius: 6px; }
+    .aac-on { background: #0ea5e9; color: #ffffff; border-radius: 6px; }
+    .aac-off { background: #64748b; color: #ffffff; border-radius: 6px; }
+    .acc { background: #7c3aed; color: #ffffff; border-radius: 6px; }
+    .tab { background: #b91c1c; color: #ffffff; border-radius: 4px; }
+
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.76rem;
+      margin-top: 9px; color: #334155;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+    .ficha-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .ficha-table th, .ficha-table td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+    .ficha-table th { background: #f8fafc; width: 38%; color: #334155; }
+
+    .quick-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>App de Control Inmótico — Cooperativa Eléctrica Los Aromos</h1>
+      <div class="subtitle">Planta oficina 15 × 10 m · Clic en luminarias para prender/apagar · Clic en cualquier objeto para ver su ficha técnica</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn-meeting" onclick="modoReunion()">Modo reunión (R3)</button>
+      <button class="btn-night" onclick="simular20Horas()">Simular 20:00 (Luz fantasma)</button>
+      <button class="btn-close" onclick="cerrarOficina()">Cerrar oficina</button>
+      <button class="btn-reset" onclick="resetSimulacion()">Restablecer</button>
+    </div>
+  </header>
+
+  <div id="alerta-alta">⚠ ALERTA CUENTA ALTA (Reto 2): La potencia total supera los 2.000 W.</div>
+  <div id="toast-msg" class="toast"></div>
+
+  <div class="kpis">
+    <div class="kpi"><span>Luces encendidas</span><strong id="kpi-luces">0 / 11</strong></div>
+    <div class="kpi"><span>Potencia total actual</span><strong id="kpi-potencia">0 W</strong></div>
+    <div class="kpi"><span>Aires acondicionados activos</span><strong id="kpi-aac">0 / 2</strong></div>
+    <div class="kpi"><span>Hora simulada</span><strong id="kpi-hora">14:00</strong></div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Plano de planta (15 × 10 m)</h2>
+          <div>
+            <label for="filtro-recinto" style="font-size:0.8rem;color:#475569;font-weight:600;">Filtrar recinto: </label>
+            <select id="filtro-recinto" onchange="aplicarFiltro()">
+              <option value="ALL">Todos los recintos</option>
+              <option value="R1">R1 - Recepción</option>
+              <option value="R2">R2 - Oficina abierta</option>
+              <option value="R3">R3 - Sala de reuniones</option>
+              <option value="R4">R4 - Gerencia</option>
+              <option value="R5">R5 - Sala técnica</option>
+              <option value="PAS">PAS - Pasillo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="plano-wrap" id="plano">
+          <div class="room" style="left:0%;top:0%;width:33.33%;height:40%;background:#dbeafe;">
+            R1 Recepción <small>5 × 4 m</small>
+          </div>
+          <div class="room" style="left:46.67%;top:0%;width:53.33%;height:60%;background:#dcfce7;">
+            R2 Oficina abierta <small>8 × 6 m</small>
+          </div>
+          <div class="room" style="left:0%;top:60%;width:33.33%;height:40%;background:#fef9c3;">
+            R3 Sala de reuniones <small>5 × 4 m</small>
+          </div>
+          <div class="room" style="left:33.33%;top:60%;width:26.67%;height:40%;background:#ede9fe;">
+            R4 Gerencia <small>4 × 4 m</small>
+          </div>
+          <div class="room" style="left:86.67%;top:70%;width:13.33%;height:30%;background:#fee2e2;">
+            R5 Sala técnica <small>2 × 3 m</small>
+          </div>
+          <div class="room" style="left:0%;top:40%;width:46.67%;height:20%;background:#f8fafc;">Pasillo</div>
+          <div class="room" style="left:60%;top:60%;width:26.67%;height:40%;background:#f8fafc;">Pasillo</div>
+          <div class="room" style="left:86.67%;top:60%;width:13.33%;height:10%;background:#f8fafc;">Pasillo</div>
+        </div>
+
+        <div class="legend">
+          <span>🟡 Luminaria ON (36 W)</span>
+          <span>⚪ Luminaria OFF (0 W)</span>
+          <span>🟦 Sensor presencia (1 W)</span>
+          <span>🟧 Sensor temp. (1 W)</span>
+          <span>🔵 Aire acond. (1.200 W)</span>
+          <span>🟣 Acceso / cámara (6 W)</span>
+          <span>🟥 Tablero medidor</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Consumo diario simulado (08:00 a 18:00, kWh por hora)</h2>
+        </div>
+        <canvas id="lineChart" height="105"></canvas>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Ficha técnica del objeto (ET)</h2>
+          <span id="badge-codigo" style="background:#e2e8f0;padding:3px 8px;border-radius:6px;font-size:0.8rem;font-weight:700;">LUM-R2-01</span>
+        </div>
+        <table class="ficha-table">
+          <tr><th>Código</th><td id="et-codigo">—</td></tr>
+          <tr><th>Objeto y recinto</th><td id="et-obj">—</td></tr>
+          <tr><th>Marca / modelo</th><td id="et-modelo">—</td></tr>
+          <tr><th>Características eléctricas</th><td id="et-elec">—</td></tr>
+          <tr><th>Característica principal</th><td id="et-prin">—</td></tr>
+          <tr><th>Comunicación</th><td id="et-com">—</td></tr>
+          <tr><th>Montaje</th><td id="et-mon">—</td></tr>
+          <tr><th>Estado actual</th><td id="et-est" style="font-weight:700;">—</td></tr>
+        </table>
+        <div class="quick-actions" id="acciones-objeto"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Potencia actual por recinto (W)</h2>
+        </div>
+        <canvas id="barChart" height="145"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const objetosBase = [
+      { id:"LUM-R1-01", tipo:"lum", nombre:"Luminaria LED", recinto:"R1", recintoNom:"Recepción", w:36, on:true, x:2.5, y:2.0, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R2-01", tipo:"lum", nombre:"Luminaria LED", recinto:"R2", recintoNom:"Oficina abierta", w:36, on:true, x:9.2, y:1.8, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R2-02", tipo:"lum", nombre:"Luminaria LED", recinto:"R2", recintoNom:"Oficina abierta", w:36, on:true, x:12.8, y:1.8, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R2-03", tipo:"lum", nombre:"Luminaria LED", recinto:"R2", recintoNom:"Oficina abierta", w:36, on:true, x:9.2, y:4.2, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R2-04", tipo:"lum", nombre:"Luminaria LED", recinto:"R2", recintoNom:"Oficina abierta", w:36, on:false, x:12.8, y:4.2, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R3-01", tipo:"lum", nombre:"Luminaria LED", recinto:"R3", recintoNom:"Sala de reuniones", w:36, on:false, x:1.8, y:8.0, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 3.500 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R3-02", tipo:"lum", nombre:"Luminaria LED", recinto:"R3", recintoNom:"Sala de reuniones", w:36, on:false, x:3.8, y:8.0, modelo:"Panel LED 60×60 genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.600 lm, 3.500 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R4-01", tipo:"lum", nombre:"Luminaria LED", recinto:"R4", recintoNom:"Gerencia", w:36, on:true, x:7.0, y:8.0, modelo:"Downlight LED 36W genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.400 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-R5-01", tipo:"lum", nombre:"Luminaria LED", recinto:"R5", recintoNom:"Sala técnica", w:36, on:true, x:13.8, y:8.3, modelo:"Luminaria estanca LED genérica", elec:"36 W, 220 V AC, 50 Hz", prin:"3.800 lm, 5.000 K, IP65", com:"Relé KNX / Wi-Fi", mon:"Techo / muro, sobrepuesto" },
+      { id:"LUM-PAS-01", tipo:"lum", nombre:"Luminaria LED", recinto:"PAS", recintoNom:"Pasillo", w:36, on:true, x:3.5, y:5.0, modelo:"Downlight LED genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.500 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+      { id:"LUM-PAS-02", tipo:"lum", nombre:"Luminaria LED", recinto:"PAS", recintoNom:"Pasillo", w:36, on:false, x:11.0, y:8.0, modelo:"Downlight LED genérico", elec:"36 W, 220 V AC, 50 Hz", prin:"3.500 lm, 4.000 K, IP20", com:"DALI / Relé inteligente", mon:"Cielo falso, embutido" },
+
+      { id:"SEN-R1-01", tipo:"sen", nombre:"Sensor de presencia", recinto:"R1", recintoNom:"Recepción", w:1, on:true, presencia:false, x:4.4, y:0.9, modelo:"PIR Ceiling Sensor genérico", elec:"1 W, 24 V DC / bus", prin:"Alcance 6 m, 360°, retardo 5 min", com:"KNX / Zigbee", mon:"Cielo falso, embutido" },
+      { id:"SEN-R2-01", tipo:"sen", nombre:"Sensor de presencia", recinto:"R2", recintoNom:"Oficina abierta", w:1, on:true, presencia:true, x:11.0, y:3.0, modelo:"PIR Ceiling Sensor genérico", elec:"1 W, 24 V DC / bus", prin:"Alcance 8 m, 360°, retardo 10 min", com:"KNX / Zigbee", mon:"Cielo falso, embutido" },
+      { id:"SEN-R3-01", tipo:"sen", nombre:"Sensor de presencia", recinto:"R3", recintoNom:"Sala de reuniones", w:1, on:true, presencia:false, x:2.8, y:6.6, modelo:"PIR Ceiling Sensor genérico", elec:"1 W, 24 V DC / bus", prin:"Alcance 6 m, 360°, retardo 5 min", com:"KNX / Zigbee", mon:"Cielo falso, embutido" },
+
+      { id:"TMP-R2-01", tipo:"tmp", nombre:"Sensor de temperatura", recinto:"R2", recintoNom:"Oficina abierta", w:1, on:true, temp:22.5, x:11.0, y:1.0, modelo:"Temp Probe Modbus genérico", elec:"1 W, 24 V DC", prin:"Rango -10 °C a 60 °C, ±0,5 °C", com:"Modbus RTU / KNX", mon:"Muro interior, 1,5 m" },
+      { id:"TMP-R4-01", tipo:"tmp", nombre:"Sensor de temperatura", recinto:"R4", recintoNom:"Gerencia", w:1, on:true, temp:21.8, x:7.0, y:6.6, modelo:"Temp Probe Modbus genérico", elec:"1 W, 24 V DC", prin:"Rango -10 °C a 60 °C, ±0,5 °C", com:"Modbus RTU / KNX", mon:"Muro interior, 1,5 m" },
+
+      { id:"AAC-R2-01", tipo:"aac", nombre:"Aire acondicionado", recinto:"R2", recintoNom:"Oficina abierta", w:1200, on:true, consigna:22, x:14.4, y:3.0, modelo:"Split Inverter 18.000 BTU genérico", elec:"1.200 W nom., 220 V AC", prin:"5,2 kW, rango 16 °C–30 °C", com:"IR Gateway / Wi-Fi / Modbus", mon:"Muro alto, 2,4 m" },
+      { id:"AAC-R3-01", tipo:"aac", nombre:"Aire acondicionado", recinto:"R3", recintoNom:"Sala de reuniones", w:1200, on:false, consigna:23, x:0.6, y:8.0, modelo:"Split Inverter 12.000 BTU genérico", elec:"1.200 W nom., 220 V AC", prin:"3,5 kW, rango 16 °C–30 °C", com:"IR Gateway / Wi-Fi / Modbus", mon:"Muro alto, 2,4 m" },
+
+      { id:"ACC-R1-01", tipo:"acc", nombre:"Lector de acceso / cámara", recinto:"R1", recintoNom:"Recepción", w:6, on:true, estadoTxt:"En línea (Últ. acceso: 13:52)", x:0.6, y:2.0, modelo:"Lector RFID/NFC IP genérico", elec:"6 W, 12 V DC", prin:"13,56 MHz (0–5 cm), registro log", com:"TCP/IP / HTTP REST", mon:"Muro junto a puerta, 1,2 m" },
+      { id:"ACC-R4-01", tipo:"acc", nombre:"Lector de acceso / cámara", recinto:"R4", recintoNom:"Gerencia", w:6, on:true, estadoTxt:"En línea (Últ. acceso: 13:15)", x:5.6, y:9.4, modelo:"Cámara IP Dome 1080p genérica", elec:"6 W, 48 V PoE", prin:"1920×1080 px @ 30 fps, lente 2,8 mm", com:"RTSP / TCP/IP PoE", mon:"Esquina superior, 2,6 m" },
+
+      { id:"TAB-R5-01", tipo:"tab", nombre:"Tablero con medidor", recinto:"R5", recintoNom:"Sala técnica", w:0, on:true, x:14.4, y:9.2, modelo:"Analizador de red DIN genérico", elec:"0 W propio, 220/380 V AC", prin:"Medición 0–100 A, precisión clase 1", com:"Modbus TCP / RS-485", mon:"Riel DIN interior tablero" }
+    ];
+
+    let estado = JSON.parse(JSON.stringify(objetosBase));
+    let seleccionadoId = "LUM-R2-01";
+    let horaSimulada = "14:00";
+
+    function mostrarMensaje(txt) {
+      const el = document.getElementById("toast-msg");
+      el.textContent = txt;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+
+    function potenciaObjeto(o) {
+      if (o.tipo === "lum" || o.tipo === "aac") return o.on ? o.w : 0;
+      return o.w;
+    }
+
+    function potenciaTotal() {
+      return estado.reduce((acc, o) => acc + potenciaObjeto(o), 0);
+    }
+
+    function textoEstado(o) {
+      if (o.tipo === "lum") return o.on ? "Encendida (36 W)" : "Apagada (0 W)";
+      if (o.tipo === "sen") return o.presencia ? "Con presencia" : "Sin presencia";
+      if (o.tipo === "tmp") return o.temp.toFixed(1) + " °C";
+      if (o.tipo === "aac") return (o.on ? "Encendido (1.200 W)" : "Apagado (0 W)") + " · Consigna: " + o.consigna + " °C";
+      if (o.tipo === "tab") return "Potencia total: " + potenciaTotal().toLocaleString("es-CL") + " W (En línea)";
+      return o.estadoTxt;
+    }
+
+    function iconoObjeto(o) {
+      if (o.tipo === "lum") return "💡";
+      if (o.tipo === "sen") return "📡";
+      if (o.tipo === "tmp") return "🌡";
+      if (o.tipo === "aac") return "❄";
+      if (o.tipo === "acc") return "📷";
+      return "⚡";
+    }
+
+    function claseObjeto(o) {
+      if (o.tipo === "lum") return o.on ? "lum-on" : "lum-off";
+      if (o.tipo === "aac") return o.on ? "aac-on" : "aac-off";
+      return o.tipo;
+    }
+
+    function renderPlano() {
+      const plano = document.getElementById("plano");
+      const filtro = document.getElementById("filtro-recinto").value;
+      plano.querySelectorAll(".obj").forEach(n => n.remove());
+
+      estado.forEach(o => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "obj " + claseObjeto(o) + (o.id === seleccionadoId ? " selected" : "");
+        if (filtro !== "ALL" && o.recinto !== filtro) btn.classList.add("dimmed");
+        btn.style.left = (o.x / 15 * 100) + "%";
+        btn.style.top = (o.y / 10 * 100) + "%";
+        btn.title = `${o.id} — ${o.nombre} (${o.recintoNom}): ${textoEstado(o)}`;
+        btn.textContent = iconoObjeto(o);
+
+        btn.onclick = () => {
+          if (o.tipo === "lum") {
+            o.on = !o.on;
+          }
+          seleccionadoId = o.id;
+          actualizar();
+        };
+        plano.appendChild(btn);
+      });
+    }
+
+    function renderFicha() {
+      const o = estado.find(x => x.id === seleccionadoId) || estado[0];
+      document.getElementById("badge-codigo").textContent = o.id;
+      document.getElementById("et-codigo").textContent = o.id;
+      document.getElementById("et-obj").textContent = `${o.nombre}, ${o.recintoNom} (${o.recinto})`;
+      document.getElementById("et-modelo").textContent = o.modelo;
+      document.getElementById("et-elec").textContent = o.elec;
+      document.getElementById("et-prin").textContent = o.prin;
+      document.getElementById("et-com").textContent = o.com;
+      document.getElementById("et-mon").textContent = o.mon;
+      document.getElementById("et-est").textContent = textoEstado(o);
+
+      const cont = document.getElementById("acciones-objeto");
+      cont.innerHTML = "";
+
+      if (o.tipo === "lum") {
+        const b = document.createElement("button");
+        b.className = "btn-sm";
+        b.textContent = o.on ? "Apagar luminaria" : "Encender luminaria";
+        b.onclick = () => { o.on = !o.on; actualizar(); };
+        cont.appendChild(b);
+      } else if (o.tipo === "aac") {
+        const bToggle = document.createElement("button");
+        bToggle.className = "btn-sm";
+        bToggle.textContent = o.on ? "Apagar aire" : "Encender aire";
+        bToggle.onclick = () => { o.on = !o.on; actualizar(); };
+
+        const bMenos = document.createElement("button");
+        bMenos.className = "btn-sm";
+        bMenos.textContent = "Consigna -1 °C";
+        bMenos.onclick = () => { if (o.consigna > 16) o.consigna--; actualizar(); };
+
+        const bMas = document.createElement("button");
+        bMas.className = "btn-sm";
+        bMas.textContent = "Consigna +1 °C";
+        bMas.onclick = () => { if (o.consigna < 30) o.consigna++; actualizar(); };
+
+        cont.append(bToggle, bMenos, bMas);
+      } else if (o.tipo === "sen") {
+        const bSen = document.createElement("button");
+        bSen.className = "btn-sm";
+        bSen.textContent = o.presencia ? "Simular «Sin presencia»" : "Simular «Con presencia»";
+        bSen.onclick = () => {
+          o.presencia = !o.presencia;
+          if (!o.presencia) {
+            estado.forEach(item => {
+              if (item.tipo === "lum" && item.recinto === o.recinto) item.on = false;
+            });
+            mostrarMensaje(`Sensor ${o.id} sin presencia: luces de ${o.recintoNom} apagadas automáticamente.`);
+          }
+          actualizar();
+        };
+        cont.appendChild(bSen);
+      }
+    }
+
+    const barChart = new Chart(document.getElementById("barChart"), {
+      type: "bar",
+      data: {
+        labels: ["R1 Recepción", "R2 Oficina", "R3 Reuniones", "R4 Gerencia", "R5 Técnica", "Pasillo"],
+        datasets: [{
+          label: "Potencia actual (W)",
+          data: [0, 0, 0, 0, 0, 0],
+          backgroundColor: ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#64748b"],
+          borderRadius: 5
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "Watts (W)" } } }
+      }
+    });
+
+    const lineChart = new Chart(document.getElementById("lineChart"), {
+      type: "line",
+      data: {
+        labels: ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00"],
+        datasets: [{
+          label: "Consumo simulado (kWh)",
+          data: [0.95, 1.42, 1.68, 1.75, 1.38, 1.32, 1.47, 1.72, 1.65, 1.35, 0.85],
+          borderColor: "#0284c7",
+          backgroundColor: "rgba(2, 132, 199, 0.14)",
+          fill: true,
+          tension: 0.28
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: { y: { beginAtZero: true, title: { display: true, text: "kWh" } } }
+      }
+    });
+
+    function actualizar() {
+      renderPlano();
+      renderFicha();
+
+      const luces = estado.filter(o => o.tipo === "lum");
+      const lucesOn = luces.filter(o => o.on).length;
+      const aires = estado.filter(o => o.tipo === "aac");
+      const airesOn = aires.filter(o => o.on).length;
+      const totW = potenciaTotal();
+
+      document.getElementById("kpi-luces").textContent = `${lucesOn} / ${luces.length}`;
+      document.getElementById("kpi-potencia").textContent = `${totW.toLocaleString("es-CL")} W`;
+      document.getElementById("kpi-aac").textContent = `${airesOn} / ${aires.length}`;
+      document.getElementById("kpi-hora").textContent = horaSimulada;
+
+      document.getElementById("alerta-alta").style.display = totW > 2000 ? "block" : "none";
+
+      const cods = ["R1", "R2", "R3", "R4", "R5", "PAS"];
+      barChart.data.datasets[0].data = cods.map(c =>
+        estado.filter(o => o.recinto === c).reduce((s, o) => s + potenciaObjeto(o), 0)
+      );
+      barChart.update();
+
+      const actualKwh = Number((totW / 1000).toFixed(2));
+      lineChart.data.datasets[0].data[6] = actualKwh;
+      lineChart.update();
+    }
+
+    function aplicarFiltro() {
+      renderPlano();
+    }
+
+    function modoReunion() {
+      estado.forEach(o => {
+        if (o.id === "LUM-R3-01" || o.id === "LUM-R3-02" || o.id === "AAC-R3-01") o.on = true;
+      });
+      seleccionadoId = "AAC-R3-01";
+      mostrarMensaje("Reto 6 (Modo reunión): Luces y aire acondicionado de Sala de reuniones encendidos.");
+      actualizar();
+    }
+
+    function simular20Horas() {
+      horaSimulada = "20:00";
+      estado.forEach(o => {
+        if (o.tipo === "lum") o.on = false;
+      });
+      mostrarMensaje("Reto 1 (Luz fantasma - 20:00 hrs): Todas las luminarias encendidas fueron apagadas automáticamente.");
+      actualizar();
+    }
+
+    function cerrarOficina() {
+      horaSimulada = "19:00";
+      estado.forEach(o => {
+        if (o.tipo === "lum" || o.tipo === "aac") o.on = false;
+      });
+      mostrarMensaje("Escena «Cerrar oficina»: Todas las luces y aires acondicionados apagados.");
+      actualizar();
+    }
+
+    function resetSimulacion() {
+      estado = JSON.parse(JSON.stringify(objetosBase));
+      seleccionadoId = "LUM-R2-01";
+      horaSimulada = "14:00";
+      document.getElementById("filtro-recinto").value = "ALL";
+      document.getElementById("toast-msg").style.display = "none";
+      actualizar();
+    }
+
+    actualizar();
+  </script>
+</body>
+</html>
